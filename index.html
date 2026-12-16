@@ -14,7 +14,7 @@
 body{font:15px/1.4 'Jost',system-ui,sans-serif;letter-spacing:.01em;background:var(--bg);color:var(--tx);padding-bottom:70px}
 header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:10px;padding:10px 14px}
 header b{font:400 22px 'Tiro Devanagari Hindi',var(--serif);flex:1;color:var(--pr)}.lux{font-family:var(--serif);font-weight:500}.v,.big{font-family:var(--serif)}
-#st{font-size:11px;color:var(--mu)}
+#st{font-size:11px;color:var(--mu);cursor:pointer;border:1px solid var(--bd);border-radius:999px;padding:3px 9px;white-space:nowrap}header{flex-wrap:wrap}
 input,select,button,textarea{font:inherit;color:inherit}
 input,select,textarea{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;width:100%}
 main{max-width:720px;margin:0 auto;padding:12px}
@@ -39,6 +39,12 @@ nav button span{display:block;font-size:20px}nav button.on{color:var(--pr);font-
 #toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:12px;display:none;z-index:9;gap:12px;align-items:center}
 #toast u{color:#5eead4;cursor:pointer}
 @media(min-width:800px){nav{top:0;bottom:auto;left:auto;right:14px;border:0;background:none;width:auto;position:fixed;height:52px;align-items:center}nav button{display:flex;gap:5px;align-items:center;font-size:13px;padding:6px 10px}nav button span{font-size:16px}body{padding-bottom:20px}header{padding-right:520px}}
+.tile{display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border:1px solid var(--bd);background:var(--card);border-radius:12px;margin-bottom:10px}
+.bk-hero{background:linear-gradient(135deg,#17130b,#3b2e12 55%,#c9a24b);color:#fff;border-radius:16px;padding:18px;margin:12px 0;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.bk-l{font-size:10px;letter-spacing:.14em;opacity:.75}.bk-n{font:500 21px var(--serif);letter-spacing:.12em;margin:22px 0}
+.bk-p{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.14);border-radius:999px;padding:3px 10px;font-size:12px}.bk-p i{width:8px;height:8px;border-radius:50%}
+.step{display:flex;gap:12px;margin-top:12px}.step i{width:28px;height:28px;border-radius:50%;background:var(--pr);color:var(--on);display:grid;place-items:center;font-style:normal;font-weight:600;flex:none}
+details.c summary{cursor:pointer;font:500 16px var(--serif)}details ul,details ol{padding-left:20px;margin-top:8px}details li{margin:5px 0}details p{margin-top:8px}
 </style>
 </head>
 <body>
@@ -75,9 +81,6 @@ function fix(){const D0={upi:['GPay','PhonePe','Paytm'],cards:['My Card'],tags:[
  s.url=String(s.url||'');s.owner=String(s.owner||'');if(s.one===undefined)s.one=true}
 function save(){localStorage.setItem(K,JSON.stringify(S));clearTimeout(pt);if(S.set.url)pt=setTimeout(push,2000)}
 function toast(m,undo){const t=$('#toast');t.innerHTML=esc(m)+(undo?' <u id="un">Undo</u>':'');t.style.display='flex';if(undo)$('#un').onclick=()=>{undo();t.style.display='none'};clearTimeout(tmr);tmr=setTimeout(()=>t.style.display='none',3500)}
-function status(s){$('#st').textContent=s}
-async function push(){if(!S.set.url)return;try{status('⟳ syncing');await fetch(S.set.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({tx:S.tx})});status('☁ synced '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))}catch(e){status('⚠ offline')}}
-async function pull(){if(!S.set.url)return toast('Add Sheet URL in More');try{status('⟳ pulling');const r=await(await fetch(S.set.url)).json(),m=new Map(S.tx.map(t=>[t.id,t]));r.tx.forEach(t=>{t.date=String(t.date).slice(0,10);t.amt=+t.amt;t.d=t.d?1:0;t.paid=t.paid?1:0;const o=m.get(t.id);if(!o||(+t.u||0)>(o.u||0))m.set(t.id,{...t,u:+t.u||0})});S.tx=[...m.values()];fix();save();status('☁ pulled');render()}catch(e){status('⚠ pull failed');toast('Pull failed - check URL / deploy access "Anyone"')}}
 function commit(){
  const a=+F.amt;if(!(a>0))return toast('Enter amount');
  if((F.type==='gave'||F.type==='got')&&!F.person.trim())return toast('Enter person name');
@@ -132,13 +135,50 @@ function rPpl(){
  const b=bal(),e=Object.entries(b).sort((x,y)=>y[1]-x[1]),tg=e.filter(x=>x[1]>0).reduce((s,x)=>s+x[1],0),to=e.filter(x=>x[1]<0).reduce((s,x)=>s-x[1],0);
  return `<div class="g2"><div class="c"><div class="k">Friends owe me</div><div class="v grn">${fmt(tg)}</div></div><div class="c"><div class="k">I hold their money</div><div class="v red">${fmt(to)}</div></div></div>
  <div class="c"><b class="lux">Friends</b><p class="k">Green = I gave / paid for them. Red = I have their money.</p>${e.map(([p,v])=>{const cl=v>0?'grn':v<0?'red':'';return `<div class="li"><div>👤</div><div><b>${esc(p)}</b><small class="${cl}">${v>0?'owes you':v<0?'you owe':'settled'}</small></div><div class="${cl}"><b>${fmt(Math.abs(v))}</b></div><button class="chip" data-a="open" data-v="${esc(p)}">▾</button>${v>0?`<button class="btn s" data-a="settle" data-v="${esc(p)}">Got back</button>`:''}</div>${OPEN===p?`<div style="padding-left:30px">${list(live().filter(t=>t.person===p||t.who===p).sort((x,y)=>y.date.localeCompare(x.date)),true,true)}</div>`:''}`}).join('')||'<p class="k">No entries</p>'}</div>`}
-function rSet(){const s=S.set;return `<div class="c"><h4>UPI accounts (one per line e.g. "GPay - SBI")</h4><textarea id="s1" rows="3">${esc(s.upi.join('\n'))}</textarea>
+let CONN=S.set.url?'chk':'none',LAST=0,MSG='',SYNCED=false;
+const GS="// Google Sheet backend for Paisa Track\n// Sheet -> Extensions -> Apps Script -> paste -> Deploy -> New deployment -> Web app\n// Execute as: Me | Who has access: Anyone -> copy the /exec URL into app -> More\nconst SH = 'Txns';\nconst H = ['id','date','type','amt','method','account','cat','note','person','who','u','d','paid'];\n\nfunction sh_() {\n  const s = SpreadsheetApp.getActive();\n  return s.getSheetByName(SH) || s.insertSheet(SH);\n}\n\nfunction doGet() {\n  const v = sh_().getDataRange().getValues();\n  const h = v.shift() || [];\n  const tx = v.filter(r => r[0]).map(r => Object.fromEntries(h.map((k, i) => [k, r[i]])));\n  return ContentService.createTextOutput(JSON.stringify({ tx }))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n\nfunction doPost(e) {\n  const tx = JSON.parse(e.postData.contents).tx;\n  const s = sh_();\n  s.clear();\n  s.getRange('B:B').setNumberFormat('@');\n  s.appendRow(H);\n  if (tx.length) s.getRange(2, 1, tx.length, H.length).setValues(tx.map(t => H.map(k => t[k] ?? '')));\n  return ContentService.createTextOutput('ok');\n}\n";
+function pill(){const m={none:['⚪','Sheet not connected'],chk:['🟡','Checking…'],ok:['🟢','Sheet connected'],fail:['🔴','Sheet error']}[CONN];$('#st').textContent=m[0]+' '+m[1];$('#st').title=MSG}
+function status(s){MSG=s;pill()}
+async function push(f){if(!S.set.url||(!SYNCED&&f!==true))return;try{status('⟳ syncing');await fetch(S.set.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({tx:S.tx})});LAST=Date.now();status('☁ synced');if(V==='sync')render()}catch(e){status('⚠ offline')}}
+async function pull(){if(!S.set.url){CONN='none';pill();return toast('Add Sheet URL first (More → Google Sheet sync)')}
+ try{CONN='chk';status('⟳ pulling');const r=await(await fetch(S.set.url)).json();if(!Array.isArray(r.tx))throw 0;const m=new Map(S.tx.map(t=>[t.id,t]));r.tx.forEach(t=>{t.date=String(t.date).slice(0,10);t.amt=+t.amt;t.d=t.d?1:0;t.paid=t.paid?1:0;const o=m.get(t.id);if(!o||(+t.u||0)>(o.u||0))m.set(t.id,{...t,u:+t.u||0})});S.tx=[...m.values()];fix();SYNCED=true;CONN='ok';LAST=Date.now();save();status('☁ synced');render()}catch(e){CONN='fail';status('⚠ failed');pill();toast('Cannot connect. Check URL and that access is Anyone');if(V==='sync')render()}}
+function cp(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(()=>{const x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove()}).finally(()=>toast('Copied'))}
+function tiles(){const st={none:'Not connected',chk:'Checking…',ok:'Connected',fail:'Connection error'}[CONN];return `<div class="tile" data-a="go" data-v="sync"><span style="font-size:24px">☁️</span><div style="flex:1"><b>Google Sheet sync</b><small class="k" style="display:block">${st}</small></div><span class="k">›</span></div><div class="tile" data-a="go" data-v="help"><span style="font-size:24px">📖</span><div style="flex:1"><b>Help &amp; user manual</b><small class="k" style="display:block">Start guide, FAQ, fixes</small></div><span class="k">›</span></div>`}
+function rSync(){const u=S.set.url,txt={none:'Not connected',chk:'Checking…',ok:'Connected',fail:'Connection error'}[CONN],dot={none:'#9a9184',chk:'#e8b931',ok:'#5fcf8a',fail:'#f0716b'}[CONN];
+ const step=(n,t)=>`<div class="step"><i>${n}</i><div>${t}</div></div>`;
+ return `<button class="chip" data-a="go" data-v="set">‹ Back</button>
+ <div class="bk-hero"><div class="row" style="justify-content:space-between;align-items:center"><span class="bk-l">GOOGLE SHEET BACKUP</span><span class="bk-p"><i style="background:${dot}"></i>${txt}</span></div>
+ <div class="bk-n">${u?'•••• •••• '+esc(u.slice(-6)):'•••• •••• ••••••'}</div>
+ <div class="row" style="justify-content:space-between"><div><div class="bk-l">Entries on device</div><b>${live().length}</b></div><div style="text-align:right"><div class="bk-l">Last synced</div><b>${LAST?new Date(LAST).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—'}</b></div></div></div>
+ ${u?`<div class="g2" style="margin-bottom:12px"><button class="btn o" data-a="testc">✔ Test connection</button><button class="btn" data-a="push">⬆ Sync now</button><button class="btn o" data-a="pull">⬇ Pull from sheet</button><button class="btn o" data-a="disc">Disconnect</button></div>`:''}
+ <div class="c"><b class="lux">Web App URL</b><p class="k" style="margin:4px 0 8px">Paste the link that ends with /exec</p><input id="curl" value="${esc(u)}" placeholder="https://script.google.com/macros/s/.../exec"><button class="btn" data-a="conn" style="margin-top:8px">${u?'Update &amp; reconnect':'Save &amp; connect'}</button>
+ <p class="k" style="margin-top:8px">🟢 Connected = the app just read your sheet successfully. 🔴 Error = wrong URL or access not "Anyone". ⚪ = no URL added (app still works, data stays only on this device).</p></div>
+ <div class="c"><b class="lux">Why add this URL?</b><ul style="padding-left:18px;margin-top:6px"><li><b>Backup:</b> your data normally lives only in this browser. Clearing browser data, changing phone or private mode can erase it. The sheet keeps a safe copy in your own Google account.</li><li><b>Phone + PC same data:</b> both devices read and write the same sheet.</li><li><b>Readable anywhere:</b> open the sheet to see, filter or print all entries.</li><li><b>Optional:</b> skip it and the app works fully, offline, on this device only.</li></ul>
+ <p class="k" style="margin-top:6px">Keep the URL private: anyone who has it can read and overwrite your sheet data. Only transactions sync, not settings.</p></div>
+ <div class="c"><b class="lux">Set up in 6 steps</b>
+ ${step(1,'Open <b>sheets.google.com</b> and create a blank sheet, name it "Paisa Data".')}
+ ${step(2,'Menu <b>Extensions → Apps Script</b>.')}
+ ${step(3,'Delete the existing code, tap <b>Copy script</b> below, paste it there, press Save.<br><button class="btn s" data-a="copys" style="margin-top:6px">Copy script</button>')}
+ ${step(4,'Click <b>Deploy → New deployment</b>, gear icon → <b>Web app</b>. Set <i>Execute as: Me</i> and <i>Who has access: Anyone</i>. Click Deploy.')}
+ ${step(5,'Google asks permission: <b>Authorize → Advanced → Go to project → Allow</b>.')}
+ ${step(6,'Copy the <b>Web app URL</b> (ends with /exec), paste it above, tap <b>Save &amp; connect</b>. The badge turns green.')}
+ <p class="k" style="margin-top:8px">Changed the script later? Use Deploy → Manage deployments → Edit → New version.</p></div>
+ <details class="c"><summary>Red / error? Fix it</summary><ul><li>URL must end with <b>/exec</b> (not /dev, not the editor link).</li><li>Who has access must be <b>Anyone</b>.</li><li>Redeploy as a <b>new version</b> after any script change.</li><li>Check internet, then tap Test connection.</li><li>Green only proves reading works. Check your sheet "Txns" tab shows rows after Sync now.</li></ul></details>`}
+function rHelp(){return `<button class="chip" data-a="go" data-v="set">‹ Back</button><h3 class="lux" style="margin:10px 0">User manual</h3>
+ <details class="c" open><summary>🚀 Quick start (new user)</summary><ol><li>Tap the 👤 line under the title and add your name.</li><li>More → set your <b>UPI accounts</b>, <b>cards</b> and <b>quick tags</b> (add a number for a fixed amount, e.g. "☕ Chai 10"). Tap Save settings.</li><li>Add tab: type amount → pick UPI / Cash / Card → pick account → tap a tag. With an amount typed, the tag saves instantly (Undo shows for a few seconds).</li><li>Lent money: choose <b>Gave</b>, amount, friend name, Save. They paid back: choose <b>Received</b>.</li><li>Someone used your card: Spent → Card → under "Who used the card?" pick or type their name.</li><li>Look at Analyse and People any time.</li><li>Connect the Google Sheet backup (More → Google Sheet sync).</li></ol></details>
+ <details class="c"><summary>📱 The 5 tabs</summary><ul><li><b>Add:</b> fast entry + last 5 entries.</li><li><b>Analyse:</b> Day / Week / Month, ‹ › to move, % change vs previous period, tap a category to shortlist it, tap a chart bar to open that day.</li><li><b>Cards:</b> this month's bill per card, your spend vs bills paid for others, Pending / Received buttons.</li><li><b>People:</b> who owes you and whom you owe, with history and a Got back button.</li><li><b>More:</b> settings, backup, import, clear data, sync, help.</li></ul></details>
+ <details class="c"><summary>🎨 Colours and numbers</summary><ul><li><b>Green</b> = money in, or a friend owes you (you gave / paid for them).</li><li><b>Red</b> = money you spent, or you hold a friend's money.</li><li><b>Spent (mine)</b> excludes card bills you paid for others (they are tracked in People instead).</li><li><b>Net flow</b> = income + money got back − my spend − money given.</li></ul></details>
+ <details class="c"><summary>💳 Paying someone's bill on my card</summary><p>Save the spend with Card and their name. It shows in Cards under their name as <b>Pending</b>. When they pay you, tap Pending to make it ✓ Received, or use Got back in People (it marks oldest bills first).</p></details>
+ <details class="c"><summary>🤖 Import old data with AI</summary><p>More → Import with AI: copy the prompt, paste it with your statement or SMS text into any AI, paste the JSON it returns, tap Import. Duplicates are skipped.</p></details>
+ <details class="c"><summary>💾 Backup, restore, clear</summary><ul><li><b>Backup JSON</b> downloads everything. <b>Restore</b> replaces all data with that file.</li><li><b>Clear all transactions</b> hides every entry (settings stay). <b>Reset everything</b> wipes this device. The Google Sheet is never wiped by these.</li><li>Take a backup before restore, clear or reset.</li></ul></details>
+ <details class="c"><summary>❓ Common confusion</summary><ul><li><b>Tag saved by itself:</b> that is one-tap save. Tap Undo, or turn it off in More.</li><li><b>Deleted by mistake:</b> tap Undo straight away, otherwise restore a backup.</li><li><b>Data missing on another device:</b> connect the same Sheet URL on both and tap Pull.</li><li><b>All data vanished:</b> browser data was cleared or you were in private mode. Restore a backup or pull from the sheet.</li><li><b>Friend balance not zero:</b> record the payment with Received or Got back.</li><li><b>Page blank or stuck:</b> open the link with <b>?reset=1</b> at the end, then restore a backup.</li><li><b>Install like an app:</b> Chrome ⋮ menu → Add to Home screen.</li></ul></details>`}
+function rSet(){const s=S.set;return `${tiles()}<div class="c"><h4>UPI accounts (one per line e.g. "GPay - SBI")</h4><textarea id="s1" rows="3">${esc(s.upi.join('\n'))}</textarea>
  <h4>Cards (one per line)</h4><textarea id="s2" rows="2">${esc(s.cards.join('\n'))}</textarea>
  <h4>Quick tags (one per line; add amount at end for 1-tap e.g. "☕ Chai 10")</h4><textarea id="s3" rows="6">${esc(s.tags.join('\n'))}</textarea>
- <h4>Google Sheet Web App URL</h4><input id="s4" value="${esc(s.url)}" placeholder="https://script.google.com/macros/s/.../exec">
+ 
  <label style="display:block;margin:10px 0"><input type="checkbox" id="s5" ${s.one?'checked':''} style="width:auto"> One-tap save when tag tapped</label>
  <button class="btn" data-a="sset">Save settings</button></div>
- <div class="c"><div class="g2"><button class="btn o" data-a="push">⬆ Push to Sheet</button><button class="btn o" data-a="pull">⬇ Pull from Sheet</button><button class="btn o" data-a="csv">Export CSV</button><button class="btn o" data-a="bak">Backup JSON</button><button class="btn o" data-a="clrtx">🗑 Clear all transactions</button><button class="btn o" data-a="clr">⚠ Reset everything</button></div>
+ <div class="c"><div class="g2"><button class="btn o" data-a="csv">Export CSV</button><button class="btn o" data-a="bak">Backup JSON</button><button class="btn o" data-a="clrtx">🗑 Clear all transactions</button><button class="btn o" data-a="clr">⚠ Reset everything</button></div>
  <h4>Restore backup</h4><input type="file" id="rf" accept=".json"></div>
  <div class="c"><b class="lux">🤖 Import with AI</b><p class="k">1) Copy this prompt. 2) Paste it into any AI (ChatGPT, Claude, Gemini) and add your data (bank statement, UPI SMS, notes, Excel text). 3) Paste the JSON it returns below.</p>
  <textarea id="aip" rows="6" readonly>${esc(aiPrompt())}</textarea><button class="btn o" data-a="copyp" style="margin:8px 0">Copy prompt</button>
@@ -165,9 +205,9 @@ function importTx(txt){let j;try{j=JSON.parse(txt.trim().replace(/^```(?:json)?/
   const L=method==='upi'?S.set.upi:method==='card'?S.set.cards:null;if(L&&t.account&&!L.includes(t.account))L.push(t.account)});
  save();toast('Imported '+n+(bad?', skipped '+bad+' bad rows':'')+' (duplicates ignored)');render()}
 function dl(n,t,m){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click()}
-const views={add:rAdd,home:rHome,card:rCard,ppl:rPpl,set:rSet};
+const views={add:rAdd,home:rHome,card:rCard,ppl:rPpl,set:rSet,sync:rSync,help:rHelp};
 function render(){try{render0();setOwn()}catch(e){console.error(e);$('#app').innerHTML='<div class="c"><b class="red">Something broke (bad data?)</b><p class="k">'+esc(e.message)+'</p><button class="btn" data-a="fixd">Remove bad rows &amp; retry</button><button class="btn o" data-a="clr" style="margin-top:8px">Clear ALL data &amp; start fresh</button></div>'}}
-function render0(){$('#app').innerHTML=views[V]();$('#nav').innerHTML=[['add','➕','Add'],['home','📊','Analyse'],['card','💳','Cards'],['ppl','🤝','People'],['set','⚙️','More']].map(([k,i,l])=>`<button class="${V===k?'on':''}" data-a="go" data-v="${k}"><span>${i}</span>${l}</button>`).join('');$('#mon').value=M;
+function render0(){$('#app').innerHTML=views[V]();$('#nav').innerHTML=[['add','➕','Add'],['home','📊','Analyse'],['card','💳','Cards'],['ppl','🤝','People'],['set','⚙️','More']].map(([k,i,l])=>`<button class="${V===k||(k==='set'&&(V==='sync'||V==='help'))?'on':''}" data-a="go" data-v="${k}"><span>${i}</span>${l}</button>`).join('');$('#mon').value=M;
  const r=$('#rf');if(r)r.onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(x=>{try{S=JSON.parse(x);fix();save();toast('Restored');render()}catch{toast('Bad file')}})}}
 const A={
  go:v=>{V=v;render()},fixd:()=>{fix();V='add';save();render()},clr:()=>{if(confirm('Delete ALL data on this device and start fresh? (Google Sheet is not touched)')){localStorage.removeItem(K);location.href=location.pathname}},clrtx:()=>{if(confirm('Delete all transactions? Settings stay.')){S.tx.forEach(t=>{t.d=1;t.u=Date.now()});save();render();toast('Cleared')}},imp:()=>importTx($('#imp').value),copyp:()=>{const t=$('#aip');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).catch(()=>document.execCommand('copy')).finally(()=>toast('Prompt copied'))},rg:v=>{RG=v;C='';render()},nav:v=>{D=shift(D,+v);M=D.slice(0,7);render()},cat:v=>{C=v&&C!==v?v:'';render()},goday:v=>{RG='day';D=v;M=v.slice(0,7);render()},paid:v=>{const t=S.tx.find(x=>x.id===v);t.paid=t.paid?0:1;t.u=Date.now();save();render()},type:v=>{F.type=v;if(v==='income'&&F.method==='card')F.method='upi';render()},method:v=>{F.method=v;render()},acct:v=>{F.acct=v;render()},who:v=>{F.who=v;render()},
@@ -175,8 +215,11 @@ const A={
  save:commit,del:v=>{const t=S.tx.find(x=>x.id===v);t.d=1;t.u=Date.now();save();toast('Deleted',()=>{t.d=0;t.u=Date.now();save();render()});render()},
  open:v=>{OPEN=OPEN===v?'':v;render()},
  settle:v=>{const b=bal()[v],x=+prompt('Amount received from '+v,b);if(!(x>0))return;let r=x;live().filter(t=>byOther(t)&&!t.paid&&t.who===v).sort((p,q)=>p.date.localeCompare(q.date)).forEach(t=>{if(t.amt<=r){r-=t.amt;t.paid=1;t.u=Date.now()}});if(r>0)S.tx.push({id:Date.now().toString(36),date:today(),type:'got',amt:r,method:'cash',account:'',cat:'',note:'settle',person:v,who:'',u:Date.now(),d:0});save();render()},
- sset:()=>{const l=id=>$(id).value.split('\n').map(x=>x.trim()).filter(Boolean);S.set={upi:l('#s1'),cards:l('#s2'),tags:l('#s3'),url:$('#s4').value.trim(),one:$('#s5').checked,owner:S.set.owner};save();toast('Saved');render()},
- push:()=>{push();toast('Pushing…')},pull,
+ sset:()=>{const l=id=>$(id).value.split('\n').map(x=>x.trim()).filter(Boolean);S.set={upi:l('#s1'),cards:l('#s2'),tags:l('#s3'),url:S.set.url,one:$('#s5').checked,owner:S.set.owner};save();toast('Saved');render()},
+ push:()=>{SYNCED?push(true):pull();toast('Syncing…')},pull:()=>pull(),
+ testc:async()=>{if(!S.set.url)return toast('Add URL first');CONN='chk';pill();try{const r=await(await fetch(S.set.url)).json();if(!Array.isArray(r.tx))throw 0;CONN='ok';toast('✔ Connected · '+r.tx.length+' rows in sheet')}catch{CONN='fail';toast('✘ Cannot connect')}pill();render()},
+ conn:async()=>{const u=$('#curl').value.trim();if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u))return toast('URL must start with https://script.google.com and end with /exec');S.set.url=u;SYNCED=false;localStorage.setItem(K,JSON.stringify(S));CONN='chk';render();await pull();if(CONN==='ok')toast('✔ Connected')},
+ disc:()=>{if(confirm('Disconnect Google Sheet? Data stays on this device and in the sheet.')){S.set.url='';CONN='none';SYNCED=false;save();pill();render()}},copys:()=>cp(GS),
  csv:()=>{const h=['date','type','amt','method','account','cat','note','person','who'];dl('paisa-'+M+'.csv',[h.join(',')].concat(live().map(t=>h.map(k=>'"'+String(t[k]??'').replace(/"/g,'""')+'"').join(','))).join('\n'),'text/csv')},
  bak:()=>dl('paisa-backup.json',JSON.stringify(S),'application/json')};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.v)});
@@ -190,7 +233,8 @@ document.addEventListener('change',e=>{if(e.target.id==='imf'&&e.target.files[0]
 function setOwn(){$('#own').textContent='👤 '+(S.set.owner||'tap to add owner name')}
 $('#own').onclick=()=>{const n=prompt('Owner name',S.set.owner||'');if(n!==null){S.set.owner=n.trim();save();setOwn()}};
 $('#home').onclick=()=>{V='add';D=today();M=D.slice(0,7);render();window.scrollTo(0,0)};
-thm();render();setTimeout(()=>$('#amt')&&$('#amt').focus(),100);
+$('#st').onclick=()=>{V='sync';render()};
+thm();pill();render();setTimeout(()=>$('#amt')&&$('#amt').focus(),100);
 if(S.set.url)pull();
 </script>
 </body>
