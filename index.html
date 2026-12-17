@@ -267,7 +267,9 @@ function fix(){const D0={upi:['GPay','PhonePe','Paytm'],cards:['My Card'],tags:[
  const s=S.set=S.set&&typeof S.set==='object'?S.set:{};
  for(const k in D0){if(!Array.isArray(s[k])||!s[k].length)s[k]=D0[k].slice();s[k]=s[k].map(String)}
  s.url=String(s.url||'');s.owner=String(s.owner||'');s.su=+s.su||0;if(s.one===undefined)s.one=true}
-function save(){localStorage.setItem(K,JSON.stringify(S));clearTimeout(pt);if(S.set.url)pt=setTimeout(push,2000)}
+let WP;
+function widgetPush(){try{const C0=window.Capacitor;if(!(C0&&C0.isNativePlatform&&C0.isNativePlatform()))return;WP=WP||C0.registerPlugin('PaisaWidget');const d=today(),sp=live().filter(mine),owed=Object.values(bal()).reduce((s,v)=>s+(v>0?v:0),0);WP.update({day:d,today:fmt(sum(sp.filter(t=>t.date===d))),month:fmt(sum(sp.filter(t=>t.date.slice(0,7)===d.slice(0,7)))),owed:fmt(owed)}).catch(()=>{})}catch(e){}}
+function save(){localStorage.setItem(K,JSON.stringify(S));widgetPush();clearTimeout(pt);if(S.set.url)pt=setTimeout(push,2000)}
 function toast(m,undo){const t=$('#toast');t.innerHTML=esc(m)+(undo?' <u id="un">Undo</u>':'');t.style.display='flex';if(undo)$('#un').onclick=()=>{undo();t.style.display='none'};clearTimeout(tmr);tmr=setTimeout(()=>t.style.display='none',3500)}
 function commit(){
  const a=+F.amt;if(!(a>0))return toast('Enter amount');
@@ -357,6 +359,7 @@ function rHelp(){return `<button class="chip" data-a="go" data-v="set">‹ Back<
  <details class="c"><summary>📱 The 5 tabs</summary><ul><li><b>Add:</b> fast entry + last 5 entries.</li><li><b>Analyse:</b> Day / Week / Month, ‹ › to move, % change vs previous period, tap a category to shortlist it, tap a chart bar to open that day.</li><li><b>Cards:</b> this month's bill per card, your spend vs bills paid for others, Pending / Received buttons.</li><li><b>People:</b> who owes you and whom you owe, with history and a Got back button.</li><li><b>More:</b> settings, backup, import, clear data, sync, help.</li></ul></details>
  <details class="c"><summary>🎨 Colours and numbers</summary><ul><li><b>Green</b> = money in, or a friend owes you (you gave / paid for them).</li><li><b>Red</b> = money you spent, or you hold a friend's money.</li><li><b>Spent (mine)</b> excludes card bills you paid for others (they are tracked in People instead).</li><li><b>Net flow</b> = income + money got back − my spend − money given.</li></ul></details>
  <details class="c"><summary>💳 Paying someone's bill on my card</summary><p>Save the spend with Card and their name. It shows in Cards under their name as <b>Pending</b>. When they pay you, tap Pending to make it ✓ Received, or use Got back in People (it marks oldest bills first).</p></details>
+ <details class="c"><summary>📲 Home-screen widget (Android app)</summary><p>Install the APK, then long-press an empty spot on the home screen → Widgets → "पैसा ही पैसा". It shows today's spend, this month's spend and what friends owe you. Tap it to open the app, or tap + Add. It updates whenever you save or close the app.</p></details>
  <details class="c"><summary>🤖 Import old data with AI</summary><p>More → Import with AI: copy the prompt, paste it with your statement or SMS text into any AI, paste the JSON it returns, tap Import. Duplicates are skipped.</p></details>
  <details class="c"><summary>💾 Backup, restore, clear</summary><ul><li><b>Backup JSON</b> downloads everything. <b>Restore</b> replaces all data with that file.</li><li><b>Clear all transactions</b> hides every entry (settings stay). <b>Reset everything</b> wipes this device. The Google Sheet is never wiped by these.</li><li>Take a backup before restore, clear or reset.</li></ul></details>
  <details class="c"><summary>❓ Common confusion</summary><ul><li><b>Tag saved by itself:</b> that is one-tap save. Tap Undo, or turn it off in More.</li><li><b>Wrong amount or detail:</b> tap the entry (or its ✎) to edit amount, date, account, category, note or person.</li><li><b>Deleted by mistake:</b> tap Undo straight away, otherwise restore a backup.</li><li><b>Data missing on another device:</b> connect the same Sheet URL on both and tap Pull.</li><li><b>All data vanished:</b> browser data was cleared or you were in private mode. Restore a backup or pull from the sheet.</li><li><b>Friend balance not zero:</b> record the payment with Received or Got back.</li><li><b>Page blank or stuck:</b> open the link with <b>?reset=1</b> at the end, then restore a backup.</li><li><b>Install like an app:</b> Chrome ⋮ menu → Add to Home screen.</li></ul></details>`}
@@ -451,7 +454,8 @@ $('#home').onclick=()=>{V='add';D=today();M=D.slice(0,7);render();window.scrollT
 $('#ui').onclick=()=>{const k=Object.keys(UIS);UI=k[(k.indexOf(UI)+1)%k.length];localStorage.setItem('paisa-ui',UI);thm()};matchMedia('(prefers-color-scheme:dark)').addEventListener('change',thm);
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 $('#st').onclick=()=>{V='sync';render()};
-thm();pill();render();setTimeout(()=>$('#amt')&&$('#amt').focus(),100);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)widgetPush()});
+thm();pill();render();widgetPush();setTimeout(()=>$('#amt')&&$('#amt').focus(),100);
 if(S.set.url)pull();
 </script>
 </body>
