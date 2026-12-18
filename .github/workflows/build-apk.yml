@@ -44,85 +44,69 @@ jobs:
           J=android/app/src/main/java/com/paisa/tracker
           R=android/app/src/main/res
           mkdir -p $J $R/xml $R/drawable $R/layout
-
-          # 1) MainActivity: register the plugin the web app calls to feed the widget
           cat > $J/MainActivity.java <<'EOF'
           package com.paisa.tracker;
-
           import android.content.Intent;
           import android.os.Bundle;
           import com.getcapacitor.BridgeActivity;
-
           public class MainActivity extends BridgeActivity {
             @Override
             public void onCreate(Bundle savedInstanceState) {
               registerPlugin(PaisaWidgetPlugin.class);
               super.onCreate(savedInstanceState);
-              grab(getIntent());
+              stash(getIntent());
             }
-
             @Override
             protected void onNewIntent(Intent intent) {
               super.onNewIntent(intent);
               setIntent(intent);
-              grab(intent);
+              stash(intent);
             }
-
-            // widget buttons send a "paisa_quick" extra (spend/income/gave/got); the web app reads it via PaisaWidget.launch()
-            private void grab(Intent i) {
-              if (i == null) return;
-              String q = i.getStringExtra("paisa_quick");
-              if (q != null) {
-                PaisaWidgetPlugin.pending = q;
-                i.removeExtra("paisa_quick");
+            private void stash(Intent i) {
+              if (i != null && i.hasExtra("tag")) {
+                getSharedPreferences("paisa_widget", MODE_PRIVATE).edit().putString("pending", i.getStringExtra("tag")).apply();
               }
             }
           }
           EOF
-
-          # 2) Plugin: the web app calls PaisaWidget.update({...}); we store the numbers and redraw the widget
           cat > $J/PaisaWidgetPlugin.java <<'EOF'
           package com.paisa.tracker;
-
           import android.content.Context;
+          import android.content.SharedPreferences;
           import com.getcapacitor.JSObject;
           import com.getcapacitor.Plugin;
           import com.getcapacitor.PluginCall;
           import com.getcapacitor.PluginMethod;
           import com.getcapacitor.annotation.CapacitorPlugin;
-
           @CapacitorPlugin(name = "PaisaWidget")
           public class PaisaWidgetPlugin extends Plugin {
-            static String pending = null;
-
             @PluginMethod
             public void update(PluginCall call) {
               Context c = getContext();
-              c.getSharedPreferences("paisa_widget", Context.MODE_PRIVATE).edit()
-                .putString("day", call.getString("day", ""))
-                .putString("today", call.getString("today", "0"))
-                .putString("month", call.getString("month", "0"))
-                .putString("owed", call.getString("owed", "0"))
-                .apply();
+              SharedPreferences.Editor e = c.getSharedPreferences("paisa_widget", Context.MODE_PRIVATE).edit();
+              String[] keys = {"today", "month", "owed", "t1", "t2", "t3", "bg", "tx", "mu", "pr", "rd", "gr"};
+              for (String k : keys) e.putString(k, call.getString(k, ""));
+              e.putString("items", call.getString("items", "[]"));
+              e.putInt("ba", call.getInt("ba", 230));
+              e.putInt("sq", call.getInt("sq", 0));
+              e.putInt("dk", call.getInt("dk", 1));
+              e.apply();
               PaisaWidget.refresh(c);
               call.resolve();
             }
-
-            // returns which widget button opened the app (empty if none), then clears it
             @PluginMethod
-            public void launch(PluginCall call) {
-              JSObject r = new JSObject();
-              r.put("mode", pending == null ? "" : pending);
-              pending = null;
-              call.resolve(r);
+            public void takePending(PluginCall call) {
+              SharedPreferences p = getContext().getSharedPreferences("paisa_widget", Context.MODE_PRIVATE);
+              String t = p.getString("pending", "");
+              p.edit().remove("pending").apply();
+              JSObject o = new JSObject();
+              o.put("tag", t);
+              call.resolve(o);
             }
           }
           EOF
-
-          # 3) Widget provider: draws the numbers, handles taps
           cat > $J/PaisaWidget.java <<'EOF'
           package com.paisa.tracker;
-
           import android.app.PendingIntent;
           import android.appwidget.AppWidgetManager;
           import android.appwidget.AppWidgetProvider;
@@ -130,242 +114,258 @@ jobs:
           import android.content.Context;
           import android.content.Intent;
           import android.content.SharedPreferences;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.view.View;
           import android.widget.RemoteViews;
-          import java.text.SimpleDateFormat;
-          import java.util.Date;
-          import java.util.Locale;
-
           public class PaisaWidget extends AppWidgetProvider {
             @Override
             public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
-              draw(c, m, ids);
+              for (int id : ids) draw(c, m, id);
             }
-
-            public static void refresh(Context c) {
+            static void refresh(Context c) {
               AppWidgetManager m = AppWidgetManager.getInstance(c);
               int[] ids = m.getAppWidgetIds(new ComponentName(c, PaisaWidget.class));
-              if (ids != null && ids.length > 0) draw(c, m, ids);
+              for (int id : ids) draw(c, m, id);
             }
-
-            static PendingIntent open(Context c, int code, String mode) {
+            static int col(SharedPreferences p, String k, int def) {
+              try { return Color.parseColor(p.getString(k, "")); } catch (Exception e) { return def; }
+            }
+            static Intent base(Context c) {
               Intent i = new Intent(c, MainActivity.class);
-              i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-              if (mode != null) i.putExtra("paisa_quick", mode);
-              return PendingIntent.getActivity(c, code, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+              i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+              return i;
             }
-
-            static void draw(Context c, AppWidgetManager m, int[] ids) {
+            static PendingIntent open(Context c, int rc, String tag) {
+              Intent i = base(c);
+              if (!tag.isEmpty()) i.putExtra("tag", tag);
+              return PendingIntent.getActivity(c, rc, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            }
+            static void draw(Context c, AppWidgetManager m, int id) {
               SharedPreferences p = c.getSharedPreferences("paisa_widget", Context.MODE_PRIVATE);
-              String now = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
-              String saved = p.getString("day", "");
-              // numbers are from the last time the app was open; hide stale day/month totals
-              boolean sameDay = now.equals(saved);
-              boolean sameMon = saved.length() >= 7 && now.substring(0, 7).equals(saved.substring(0, 7));
-              for (int id : ids) {
-                RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_paisa);
-                v.setTextViewText(R.id.w_today, sameDay ? p.getString("today", "₹0") : "₹0");
-                v.setTextViewText(R.id.w_month, sameMon ? p.getString("month", "₹0") : "₹0");
-                v.setTextViewText(R.id.w_owed, p.getString("owed", "₹0"));
-                v.setOnClickPendingIntent(R.id.w_root, open(c, 0, null));
-                v.setOnClickPendingIntent(R.id.w_b1, open(c, 1, "spend"));
-                v.setOnClickPendingIntent(R.id.w_b2, open(c, 2, "income"));
-                v.setOnClickPendingIntent(R.id.w_b3, open(c, 3, "gave"));
-                v.setOnClickPendingIntent(R.id.w_b4, open(c, 4, "got"));
-                m.updateAppWidget(id, v);
+              RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_paisa);
+              boolean sq = p.getInt("sq", 0) == 1, dk = p.getInt("dk", 1) == 1;
+              int bg = col(p, "bg", 0xFF0B1426), tx = col(p, "tx", 0xFFFFFFFF), mu = col(p, "mu", 0xFF9FB3C8);
+              int pr = col(p, "pr", 0xFF2EF2E0), rd = col(p, "rd", 0xFFFF8A8A), gr = col(p, "gr", 0xFF7DFFB0);
+              v.setViewVisibility(R.id.w_bg_r, sq ? View.GONE : View.VISIBLE);
+              v.setViewVisibility(R.id.w_bg_s, sq ? View.VISIBLE : View.GONE);
+              int[] bgs = {R.id.w_bg_r, R.id.w_bg_s};
+              for (int b : bgs) {
+                v.setInt(b, "setColorFilter", bg);
+                v.setInt(b, "setImageAlpha", p.getInt("ba", 230));
               }
+              v.setTextColor(R.id.w_title, tx);
+              v.setTextColor(R.id.w_add, pr);
+              v.setTextColor(R.id.w_l1, mu);
+              v.setTextColor(R.id.w_l2, mu);
+              v.setTextColor(R.id.w_l3, mu);
+              v.setTextColor(R.id.w_empty, mu);
+              v.setTextColor(R.id.w_today, rd);
+              v.setTextColor(R.id.w_month, tx);
+              v.setTextColor(R.id.w_owed, gr);
+              v.setTextViewText(R.id.w_today, p.getString("today", "-"));
+              v.setTextViewText(R.id.w_month, p.getString("month", "-"));
+              v.setTextViewText(R.id.w_owed, p.getString("owed", "-"));
+              int pill = dk ? (sq ? R.drawable.pill_ds : R.drawable.pill_dr) : (sq ? R.drawable.pill_ls : R.drawable.pill_lr);
+              int[] tv = {R.id.w_t1, R.id.w_t2, R.id.w_t3};
+              for (int k = 0; k < 3; k++) {
+                String t = p.getString("t" + (k + 1), "");
+                v.setTextViewText(tv[k], t);
+                v.setTextColor(tv[k], pr);
+                v.setInt(tv[k], "setBackgroundResource", pill);
+                v.setViewVisibility(tv[k], t.isEmpty() ? View.INVISIBLE : View.VISIBLE);
+                v.setOnClickPendingIntent(tv[k], open(c, 10 + k, t));
+              }
+              Intent si = new Intent(c, PaisaWidgetService.class);
+              si.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
+              si.setData(Uri.parse(si.toUri(Intent.URI_INTENT_SCHEME)));
+              v.setRemoteAdapter(R.id.w_list, si);
+              v.setEmptyView(R.id.w_list, R.id.w_empty);
+              PendingIntent tpl = PendingIntent.getActivity(c, 3, base(c), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+              v.setPendingIntentTemplate(R.id.w_list, tpl);
+              v.setOnClickPendingIntent(R.id.w_add, open(c, 2, "__add"));
+              v.setOnClickPendingIntent(R.id.w_title, open(c, 1, ""));
+              m.updateAppWidget(id, v);
+              m.notifyAppWidgetViewDataChanged(id, R.id.w_list);
             }
           }
           EOF
-
-          # 4) Layout
-          cat > $R/layout/widget_paisa.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              android:id="@+id/w_root"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:orientation="vertical"
-              android:padding="10dp"
-              android:background="@drawable/widget_bg">
-
-            <LinearLayout
-              android:layout_width="match_parent"
-              android:layout_height="0dp"
-              android:layout_weight="1"
-              android:orientation="horizontal"
-              android:gravity="center_vertical"
-              android:paddingLeft="3dp"
-              android:paddingRight="3dp">
-              <LinearLayout
-                  android:layout_width="0dp"
-                  android:layout_height="wrap_content"
-                  android:layout_weight="1"
-                  android:orientation="vertical">
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="Today"
-                      android:textColor="#B3FFFFFF"
-                      android:textSize="11sp" />
-                  <TextView
-                      android:id="@+id/w_today"
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="₹0"
-                      android:textColor="#FFFFFF"
-                      android:textSize="17sp"
-                      android:textStyle="bold"
-                      android:maxLines="1" />
-              </LinearLayout>
-              <LinearLayout
-                  android:layout_width="0dp"
-                  android:layout_height="wrap_content"
-                  android:layout_weight="1"
-                  android:orientation="vertical">
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="This month"
-                      android:textColor="#B3FFFFFF"
-                      android:textSize="11sp" />
-                  <TextView
-                      android:id="@+id/w_month"
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="₹0"
-                      android:textColor="#FFFFFF"
-                      android:textSize="17sp"
-                      android:textStyle="bold"
-                      android:maxLines="1" />
-              </LinearLayout>
-              <LinearLayout
-                  android:layout_width="0dp"
-                  android:layout_height="wrap_content"
-                  android:layout_weight="1"
-                  android:orientation="vertical">
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="Friends owe me"
-                      android:textColor="#B3FFFFFF"
-                      android:textSize="11sp" />
-                  <TextView
-                      android:id="@+id/w_owed"
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="₹0"
-                      android:textColor="#7DFFB0"
-                      android:textSize="17sp"
-                      android:textStyle="bold"
-                      android:maxLines="1" />
-              </LinearLayout>
-            </LinearLayout>
-
-            <LinearLayout
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:orientation="horizontal">
-              <TextView
-                  android:id="@+id/w_b1"
-                  android:layout_width="0dp"
-                  android:layout_height="wrap_content"
-                  android:layout_weight="1"
-                  android:layout_marginLeft="3dp"
-                  android:layout_marginRight="3dp"
-                  android:background="@drawable/widget_btn"
-                  android:gravity="center"
-                  android:paddingTop="8dp"
-                  android:paddingBottom="8dp"
-                  android:text="− Spent"
-                  android:textColor="#FFFFFF"
-                  android:textSize="12sp"
-                  android:textStyle="bold"
-                  android:maxLines="1" />
-              <TextView
-                  android:id="@+id/w_b2"
-                  android:layout_width="0dp"
-                  android:layout_height="wrap_content"
-                  android:layout_weight="1"
-                  android:layout_marginLeft="3dp"
-                  android:layout_marginRight="3dp"
-                  android:background="@drawable/widget_btn"
-                  android:gravity="center"
-                  android:paddingTop="8dp"
-                  android:paddingBottom="8dp"
-                  android:text="+ Income"
-                  android:textColor="#FFFFFF"
-                  android:textSize="12sp"
-                  android:textStyle="bold"
-                  android:maxLines="1" />
-              <TextView
-                  android:id="@+id/w_b3"
-                  android:layout_width="0dp"
-                  android:layout_height="wrap_content"
-                  android:layout_weight="1"
-                  android:layout_marginLeft="3dp"
-                  android:layout_marginRight="3dp"
-                  android:background="@drawable/widget_btn"
-                  android:gravity="center"
-                  android:paddingTop="8dp"
-                  android:paddingBottom="8dp"
-                  android:text="Gave 🤝"
-                  android:textColor="#FFFFFF"
-                  android:textSize="12sp"
-                  android:textStyle="bold"
-                  android:maxLines="1" />
-              <TextView
-                  android:id="@+id/w_b4"
-                  android:layout_width="0dp"
-                  android:layout_height="wrap_content"
-                  android:layout_weight="1"
-                  android:layout_marginLeft="3dp"
-                  android:layout_marginRight="3dp"
-                  android:background="@drawable/widget_btn"
-                  android:gravity="center"
-                  android:paddingTop="8dp"
-                  android:paddingBottom="8dp"
-                  android:text="Got back"
-                  android:textColor="#FFFFFF"
-                  android:textSize="12sp"
-                  android:textStyle="bold"
-                  android:maxLines="1" />
-            </LinearLayout>
-          </LinearLayout>
-          EOF
-
-          # 5) Background and button shapes
           cat > $R/drawable/widget_bg.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-              <gradient android:angle="315" android:startColor="#4A2BB8" android:endColor="#C2285F" />
-              <corners android:radius="20dp" />
+            <solid android:color="#E60B1426"/>
+            <corners android:radius="18dp"/>
+            <stroke android:width="1dp" android:color="#552EF2E0"/>
           </shape>
           EOF
-          cat > $R/drawable/widget_btn.xml <<'EOF'
+          cat > $R/drawable/pill_bg.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-              <solid android:color="#33FFFFFF" />
-              <corners android:radius="14dp" />
+            <solid android:color="#332EF2E0"/>
+            <corners android:radius="14dp"/>
+            <stroke android:width="1dp" android:color="#772EF2E0"/>
           </shape>
           EOF
-
-          # 6) Widget size and refresh settings
+          cat > $R/layout/widget_paisa.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+            android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent">
+            <ImageView android:id="@+id/w_bg_r" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/wbg_round"/>
+            <ImageView android:id="@+id/w_bg_s" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/wbg_sq" android:visibility="gone"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp">
+              <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <TextView android:id="@+id/w_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                  android:text="पैसा ही पैसा" android:textStyle="bold" android:textSize="14sp"/>
+                <TextView android:id="@+id/w_add" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                  android:text="+ ADD" android:textStyle="bold" android:textSize="14sp" android:padding="2dp"/>
+              </LinearLayout>
+              <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                  <TextView android:id="@+id/w_l1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="TODAY" android:textSize="10sp"/>
+                  <TextView android:id="@+id/w_today" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-" android:textStyle="bold" android:textSize="17sp"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                  <TextView android:id="@+id/w_l2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="THIS MONTH" android:textSize="10sp"/>
+                  <TextView android:id="@+id/w_month" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-" android:textStyle="bold" android:textSize="17sp"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                  <TextView android:id="@+id/w_l3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="FRIENDS OWE" android:textSize="10sp"/>
+                  <TextView android:id="@+id/w_owed" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-" android:textStyle="bold" android:textSize="17sp"/>
+                </LinearLayout>
+              </LinearLayout>
+              <ListView android:id="@+id/w_list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:layout_marginTop="6dp" android:divider="@null" android:dividerHeight="0dp"/>
+              <TextView android:id="@+id/w_empty" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:gravity="center" android:text="No entries yet" android:textSize="12sp"/>
+              <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="4dp">
+                <TextView android:id="@+id/w_t1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="3dp" android:gravity="center" android:padding="7dp" android:singleLine="true" android:ellipsize="end" android:textSize="12sp"/>
+                <TextView android:id="@+id/w_t2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="3dp" android:gravity="center" android:padding="7dp" android:singleLine="true" android:ellipsize="end" android:textSize="12sp"/>
+                <TextView android:id="@+id/w_t3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="3dp" android:gravity="center" android:padding="7dp" android:singleLine="true" android:ellipsize="end" android:textSize="12sp"/>
+              </LinearLayout>
+            </LinearLayout>
+          </FrameLayout>
+          EOF
           cat > $R/xml/paisa_widget_info.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-              android:minWidth="250dp"
-              android:minHeight="110dp"
-              android:targetCellWidth="4"
-              android:targetCellHeight="2"
-              android:updatePeriodMillis="1800000"
-              android:initialLayout="@layout/widget_paisa"
-              android:resizeMode="horizontal|vertical"
-              android:widgetCategory="home_screen" />
+            android:minWidth="250dp" android:minHeight="160dp" android:updatePeriodMillis="1800000"
+            android:initialLayout="@layout/widget_paisa" android:resizeMode="horizontal|vertical"
+            android:widgetCategory="home_screen"/>
           EOF
-
-          # 7) Register the widget in the manifest
-          sed -i 's|</application>|<receiver android:name="com.paisa.tracker.PaisaWidget" android:label="पैसा ही पैसा" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/paisa_widget_info"/></receiver></application>|' android/app/src/main/AndroidManifest.xml
-          grep -q PaisaWidget android/app/src/main/AndroidManifest.xml
+          cat > $J/PaisaWidgetService.java <<'EOF'
+          package com.paisa.tracker;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.graphics.Color;
+          import android.widget.RemoteViews;
+          import android.widget.RemoteViewsService;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+          public class PaisaWidgetService extends RemoteViewsService {
+            @Override
+            public RemoteViewsFactory onGetViewFactory(Intent intent) {
+              return new Factory(getApplicationContext());
+            }
+            static class Factory implements RemoteViewsFactory {
+              final Context c;
+              JSONArray a = new JSONArray();
+              Factory(Context c) { this.c = c; }
+              SharedPreferences prefs() { return c.getSharedPreferences("paisa_widget", Context.MODE_PRIVATE); }
+              int col(String k, int def) {
+                try { return Color.parseColor(prefs().getString(k, "")); } catch (Exception e) { return def; }
+              }
+              @Override public void onCreate() {}
+              @Override public void onDataSetChanged() {
+                try { a = new JSONArray(prefs().getString("items", "[]")); } catch (Exception e) { a = new JSONArray(); }
+              }
+              @Override public void onDestroy() {}
+              @Override public int getCount() { return a.length(); }
+              @Override public RemoteViews getViewAt(int i) {
+                RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_item);
+                try {
+                  JSONObject o = a.getJSONObject(i);
+                  v.setTextViewText(R.id.i_l, o.getString("l"));
+                  v.setTextViewText(R.id.i_a, o.getString("a"));
+                  v.setTextColor(R.id.i_l, col("tx", 0xFFFFFFFF));
+                  v.setTextColor(R.id.i_a, "g".equals(o.optString("c")) ? col("gr", 0xFF7DFFB0) : col("rd", 0xFFFF8A8A));
+                  Intent f = new Intent();
+                  f.putExtra("tag", "__edit:" + o.getString("id"));
+                  v.setOnClickFillInIntent(R.id.i_row, f);
+                } catch (Exception e) {}
+                return v;
+              }
+              @Override public RemoteViews getLoadingView() { return null; }
+              @Override public int getViewTypeCount() { return 1; }
+              @Override public long getItemId(int i) { return i; }
+              @Override public boolean hasStableIds() { return false; }
+            }
+          }
+          EOF
+          cat > $R/layout/widget_item.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+            android:id="@+id/i_row" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:paddingTop="5dp" android:paddingBottom="5dp">
+            <TextView android:id="@+id/i_l" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+              android:singleLine="true" android:ellipsize="end" android:textSize="13sp"/>
+            <TextView android:id="@+id/i_a" android:layout_width="wrap_content" android:layout_height="wrap_content"
+              android:textStyle="bold" android:textSize="13sp"/>
+          </LinearLayout>
+          EOF
+          cat > $R/drawable/wbg_round.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+            <solid android:color="#FFFFFFFF"/>
+            <corners android:radius="18dp"/>
+          </shape>
+          EOF
+          cat > $R/drawable/wbg_sq.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+            <solid android:color="#FFFFFFFF"/>
+            <corners android:radius="2dp"/>
+          </shape>
+          EOF
+          cat > $R/drawable/pill_dr.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+            <solid android:color="#33FFFFFF"/>
+            <corners android:radius="14dp"/>
+            <stroke android:width="1dp" android:color="#66FFFFFF"/>
+          </shape>
+          EOF
+          cat > $R/drawable/pill_ds.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+            <solid android:color="#33FFFFFF"/>
+            <corners android:radius="2dp"/>
+            <stroke android:width="1dp" android:color="#66FFFFFF"/>
+          </shape>
+          EOF
+          cat > $R/drawable/pill_lr.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+            <solid android:color="#1A000000"/>
+            <corners android:radius="14dp"/>
+            <stroke android:width="1dp" android:color="#55000000"/>
+          </shape>
+          EOF
+          cat > $R/drawable/pill_ls.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+            <solid android:color="#1A000000"/>
+            <corners android:radius="2dp"/>
+            <stroke android:width="1dp" android:color="#55000000"/>
+          </shape>
+          EOF
+          python3 - <<'EOF'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf8').read()
+          r = '<receiver android:name=".PaisaWidget" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/paisa_widget_info"/></receiver><service android:name=".PaisaWidgetService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false"/>'
+          assert '</application>' in s
+          open(p, 'w', encoding='utf8').write(s.replace('</application>', r + '</application>'))
+          EOF
 
       - name: Build APK
         working-directory: android
