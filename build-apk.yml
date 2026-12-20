@@ -27,7 +27,7 @@ jobs:
       - name: Create Android project
         run: |
           npm init -y
-          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6
           npx cap init MonkeyLeaf com.paisa.tracker --web-dir www
           npx cap add android
           npx cap sync android
@@ -338,6 +338,16 @@ jobs:
           assert '</application>' in s
           open(p, 'w', encoding='utf8').write(s.replace('</application>', r + '</application>'))
           EOF
+
+      - name: Use my permanent signing key (so new APK installs over old one)
+        env:
+          KS: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "::error::Secret KEYSTORE_B64 is missing. Add it in repo Settings > Secrets and variables > Actions."; exit 1; fi
+          mkdir -p ~/.android
+          echo "$KS" | base64 -d > ~/.android/debug.keystore
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/;s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
 
       - name: Build APK
         working-directory: android
