@@ -266,6 +266,42 @@ html[data-ui=jungle] nav button.on{background:rgba(255,255,255,.2);color:#fff}
 }
 .mo{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;padding:12px;overflow:auto}.md{width:100%;max-width:440px;margin:auto}#toast{z-index:30}
 .bk-hero{padding:14px;border-radius:14px;background:var(--card2,rgba(127,127,127,.12));border:1px solid rgba(127,127,127,.25)}.bk-l{font-size:10px;letter-spacing:.12em;opacity:.7;font-weight:700}.bk-n{font-weight:800}
+
+/* ===== floating nav with centre + button (all themes, phone + PC) ===== */
+html nav#nav{position:fixed;left:50%;right:auto;top:auto;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,calc(100% - 24px));height:64px;display:flex;align-items:center;justify-content:space-around;padding:0 8px;border:1px solid var(--bd);border-radius:32px;background:var(--card);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 10px 30px rgba(0,0,0,.22);z-index:20;animation:nvin .5s cubic-bezier(.2,.9,.3,1.2)}
+html nav#nav button{flex:1;max-width:none;height:56px;margin:0;padding:0;background:none;border:0;border-radius:18px;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mu);font-size:10px;font-weight:600;line-height:1;font-family:inherit;text-transform:none;letter-spacing:0;text-shadow:none;position:relative;-webkit-tap-highlight-color:transparent;cursor:pointer;transition:color .2s,transform .15s}
+html nav#nav button svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
+html nav#nav button:active{transform:scale(.86)}
+html nav#nav button.on{color:var(--pr);background:none}
+html nav#nav button.on:not(.fab)::after{content:'';position:absolute;bottom:3px;width:5px;height:5px;border-radius:50%;background:var(--pr);animation:dot .3s ease}
+html nav#nav button.on.pop svg{animation:pop .45s cubic-bezier(.2,.9,.3,1.5)}
+html nav#nav button.fab{flex:0 0 66px;width:66px;height:66px;margin-top:-30px;border-radius:50%;background:var(--pr);color:var(--bg);box-shadow:0 6px 14px rgba(0,0,0,.28);border:4px solid var(--card);overflow:visible;transition:transform .25s,box-shadow .25s}
+html nav#nav button.fab svg{width:30px;height:30px;stroke-width:2.6}
+html nav#nav button.fab::before{content:'';position:absolute;inset:-4px;border-radius:50%;border:1.5px solid var(--pr);opacity:0;animation:ring 3.2s ease-out infinite;pointer-events:none}
+html nav#nav button.fab:active{transform:scale(.9) rotate(90deg)}
+html nav#nav button.fab.pop svg{animation:spin .5s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes pop{0%{transform:scale(.6) translateY(4px)}60%{transform:scale(1.25) translateY(-3px)}100%{transform:scale(1)}}
+@keyframes dot{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes ring{0%{transform:scale(1);opacity:.22}70%,100%{transform:scale(1.28);opacity:0}}
+@keyframes spin{from{transform:rotate(-180deg) scale(.5)}to{transform:rotate(0) scale(1)}}
+@keyframes nvin{from{transform:translate(-50%,90px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+@media(prefers-reduced-motion:reduce){html nav#nav,html nav#nav *{animation:none!important}}
+html body{padding-bottom:104px}html #toast{bottom:104px;z-index:30}
+@media(min-width:800px){html body{padding-bottom:104px}html header{padding-right:14px}}
+
+/* ===== compact header ===== */
+html header{position:static;flex-wrap:nowrap;gap:6px;padding:6px 10px;min-height:0;border-radius:0}
+html header b{font-size:17px}html header b svg{width:22px;height:22px}
+html header #own{font-size:11px;display:block;line-height:1.1}
+html header .chip{padding:3px 8px;font-size:12px;line-height:1.2}
+html header #mon{padding:2px 4px;font-size:12px;width:112px;min-width:0}
+html header #st{font-size:11px;padding:2px 8px}
+@media(max-width:420px){html header #mon{width:96px}}
+
+html nav#nav button:not(.fab) svg{filter:drop-shadow(0 0 0 transparent);transition:transform .25s,filter .3s}
+html nav#nav button.on:not(.fab) svg{filter:drop-shadow(0 0 5px var(--pr))}
+html nav#nav button:not(.fab)::before{content:'';position:absolute;top:3px;left:50%;width:38px;height:38px;margin-left:-19px;border-radius:50%;border:1.5px solid var(--pr);opacity:0;transform:scale(.6);transition:opacity .3s,transform .3s;pointer-events:none}
+html nav#nav button.on:not(.fab)::before{opacity:.35;transform:scale(1);animation:ring 3.2s ease-out infinite}
 </style>
 </head>
 <body>
@@ -392,7 +428,7 @@ function rPpl(){
  <div class="c"><b class="lux">Friends</b><p class="k">Green = I gave / paid for them. Red = I have their money.</p>${e.map(([p,v])=>{const cl=v>0?'grn':v<0?'red':'';return `<div class="li"><div>👤</div><div><b>${esc(p)}</b><small class="${cl}">${v>0?'owes you':v<0?'you owe':'settled'}</small></div><div class="${cl}"><b>${fmt(Math.abs(v))}</b></div><button class="chip" data-a="open" data-v="${esc(p)}">▾</button>${v>0?`<button class="btn s" data-a="settle" data-v="${esc(p)}">Got back</button>`:''}</div>${OPEN===p?`<div style="padding-left:30px">${list(live().filter(t=>t.person===p||t.who===p).sort((x,y)=>y.date.localeCompare(x.date)),true,true)}</div>`:''}`}).join('')||'<p class="k">No entries</p>'}</div>`}
 let CONN=S.set.url?'chk':'none',LAST=0,MSG='',SYNCED=false;
 const GS="// Google Sheet backend for Paisa Track (transactions + settings)\n// Sheet -> Extensions -> Apps Script -> paste -> Deploy -> New deployment -> Web app\n// Execute as: Me | Who has access: Anyone -> copy the /exec URL into the app\n// Updating this script later? Deploy -> Manage deployments -> Edit -> New version\nconst SH = 'Txns', ST = 'Settings';\nconst H = ['id','date','type','amt','method','account','cat','note','person','who','u','d','paid','bank'];\n\nfunction sh_(n) {\n  const s = SpreadsheetApp.getActive();\n  return s.getSheetByName(n) || s.insertSheet(n);\n}\n\nfunction doGet() {\n  const v = sh_(SH).getDataRange().getValues();\n  const h = v.shift() || [];\n  const tx = v.filter(r => r[0]).map(r => Object.fromEntries(h.map((k, i) => [k, r[i]])));\n  let set = null;\n  try { const c = sh_(ST).getRange('B1').getValue(); if (c) set = JSON.parse(c); } catch (e) {}\n  return ContentService.createTextOutput(JSON.stringify({ tx, set }))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n\nfunction doPost(e) {\n  const b = JSON.parse(e.postData.contents), tx = b.tx || [];\n  const s = sh_(SH);\n  s.clear();\n  s.getRange('B:B').setNumberFormat('@');\n  s.appendRow(H);\n  if (tx.length) s.getRange(2, 1, tx.length, H.length).setValues(tx.map(t => H.map(k => t[k] ?? '')));\n  if (b.set) {\n    const t = sh_(ST);\n    t.clear();\n    t.getRange('A1').setValue('settings');\n    t.getRange('B1').setNumberFormat('@').setValue(JSON.stringify(b.set));\n  }\n  return ContentService.createTextOutput('ok');\n}\n";
-function pill(){const m={none:['⚪','Sheet not connected'],chk:['🟡','Checking…'],ok:['🟢','Sheet connected'],fail:['🔴','Sheet error']}[CONN];$('#st').textContent=m[0]+' '+m[1];$('#st').title=MSG}
+function pill(){const m={none:['⚪','Sheet not connected'],chk:['🟡','Checking…'],ok:['🟢','Sheet connected'],fail:['🔴','Sheet error']}[CONN];$('#st').textContent=m[0]+' '+(CONN==='none'?'Not connected':m[1]);$('#st').style.display=CONN==='ok'||CONN==='chk'?'none':'';$('#st').title=MSG}
 function status(s){MSG=s;pill()}
 async function push(f){if(!S.set.url||(!SYNCED&&f!==true))return;try{status('⟳ syncing');await fetch(S.set.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({tx:S.tx,set:{...S.set,url:''}})});LAST=Date.now();status('☁ synced');if(V==='sync')render()}catch(e){status('⚠ offline')}}
 async function pull(){if(!S.set.url){CONN='none';pill();return toast('Add Sheet URL first (More → Google Sheet sync)')}
@@ -527,7 +563,7 @@ function importTx(txt){let j;try{j=JSON.parse(txt.trim().replace(/^```(?:json)?/
 function dl(n,t,m){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click()}
 const views={add:rAdd,home:rHome,card:rCard,ppl:rPpl,set:rSet,sync:rSync,help:rHelp,wid:rWid,bank:rBank};
 function render(){try{render0();setOwn()}catch(e){console.error(e);$('#app').innerHTML='<div class="c"><b class="red">Something broke (bad data?)</b><p class="k">'+esc(e.message)+'</p><button class="btn" data-a="fixd">Remove bad rows &amp; retry</button><button class="btn o" data-a="clr" style="margin-top:8px">Clear ALL data &amp; start fresh</button></div>'}}
-function render0(){$('#app').innerHTML=views[V]();$('#nav').innerHTML=[['add','➕','Add'],['home','📊','Analyse'],['card','💳','Cards'],['ppl','🤝','People'],['set','⚙️','More']].map(([k,i,l])=>`<button class="${V===k||(k==='set'&&(V==='sync'||V==='help'||V==='wid'||V==='bank'))?'on':''}" data-a="go" data-v="${k}"><span>${i}</span>${l}</button>`).join('');$('#mon').value=M;
+function render0(){$('#app').innerHTML=views[V]();const NI={"home": "<svg viewBox=\"0 0 24 24\"><path d=\"M4 20V10M10 20V4M16 20v-7M22 20H2\"/></svg>", "card": "<svg viewBox=\"0 0 24 24\"><rect x=\"2.5\" y=\"5\" width=\"19\" height=\"14\" rx=\"3\"/><path d=\"M2.5 10h19M6.5 15h4\"/></svg>", "add": "<svg viewBox=\"0 0 24 24\"><path d=\"M12 5v14M5 12h14\"/></svg>", "ppl": "<svg viewBox=\"0 0 24 24\"><circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.4c2.2.7 3.5 2.6 3.5 5.6\"/></svg>", "set": "<svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z\"/></svg>"},chg=window.__lv!==V;window.__lv=V;$('#nav').innerHTML=[['home','Analyse'],['card','Cards'],['add','Add'],['ppl','People'],['set','More']].map(([k,l])=>{const on=V===k||(k==='set'&&(V==='sync'||V==='help'||V==='wid'||V==='bank'));return `<button class="${on?'fab on'+(chg?' pop':''):''}" data-a="go" data-v="${k}" aria-label="${l}">${NI[k]}${on?'':l}</button>`}).join('');$('#mon').value=M;
  const r=$('#rf');if(r)r.onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(x=>{try{S=JSON.parse(x);fix();save();toast('Restored');render()}catch{toast('Bad file')}})}}
 const A={
  go:v=>{V=v;render()},wsync:()=>wsync(true),bkhome:()=>{S.set.balHome=!S.set.balHome;S.set.su=Date.now();save();render()},per:v=>{F.person=v;render()},ccfg:v=>cardCfgDlg(v),cpay:v=>payBill(v),cadj:v=>{const[c,k]=v.split('|');cardAdj(c,k)},potauto:()=>{S.set.potAuto=!S.set.potAuto;S.set.su=Date.now();save();render()},ldel:v=>{if(confirm('Delete this history entry? Bill and pot are recalculated.')){S.set.cardLog=S.set.cardLog.filter(l=>l.id!==v);S.set.su=Date.now();save();render()}},bank:v=>{F.bank=v;render()},wr:v=>{S.set.wr=v;S.set.su=Date.now();save();render()},bkon:()=>{S.set.bankOn=!S.set.bankOn;S.set.su=Date.now();save();render()},
