@@ -179,7 +179,11 @@ jobs:
               v.setEmptyView(R.id.w_list, R.id.w_empty);
               v.setPendingIntentTemplate(R.id.w_list, PendingIntent.getActivity(c, 3, base(c), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE));
               v.setOnClickPendingIntent(R.id.w_add, open(c, 2, "__add"));
-              v.setOnClickPendingIntent(R.id.w_title, open(c, 1, ""));
+              v.setOnClickPendingIntent(R.id.w_title, open(c, 1, "__add"));
+              v.setOnClickPendingIntent(R.id.w_root, open(c, 4, "__add"));
+              v.setOnClickPendingIntent(R.id.w_lbl, open(c, 5, "__add"));
+              v.setOnClickPendingIntent(R.id.w_spent, open(c, 6, "__add"));
+              v.setOnClickPendingIntent(R.id.w_empty, open(c, 7, "__add"));
               m.updateAppWidget(id, v);
               m.notifyAppWidgetViewDataChanged(id, R.id.w_list);
             }
@@ -223,7 +227,7 @@ jobs:
                   v.setTextColor(R.id.i_l, col("tx", 0xFFFFFFFF));
                   v.setTextColor(R.id.i_a, "g".equals(o.optString("c")) ? col("gr", 0xFF7DFFB0) : col("rd", 0xFFFF8A8A));
                   Intent f = new Intent();
-                  f.putExtra("tag", "__edit:" + o.getString("id"));
+                  f.putExtra("tag", "__add");
                   v.setOnClickFillInIntent(R.id.i_row, f);
                 } catch (Exception e) {}
                 return v;
